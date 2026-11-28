@@ -1,6 +1,6 @@
 # Report — Prompt 01 Grab a ledge, hang, pull up
 
-**Status:** partly done: built, unit-tested, server smoke-started and deployed, but never played in a client, so nothing visual or in-game is verified. Tag `movement-01`.
+**Status:** partly done: built, unit-tested, server smoke-started and deployed, but never played in a client, so nothing visual or in-game is verified. Tag `movement-01` is the first build (NeoForge 26.1.2.129); the retarget to 26.1.2.127 is the commit after it.
 
 ## What was built
 - Mod `islandcraft_movementofarrakis` 0.1.0, jar `IslandCraft-MovementOfArrakis-0.1.0.jar`, copied to `ArrakisTest01\mods` (there was no older jar to remove). No dependency on any other mod.
@@ -18,7 +18,7 @@
 - Ledge checks: walls of 2, 3, 4 pass; 1 and 5 refused; roof over the lip refused; overhang in front refused; recessed wall below the lip passes.
 - A dedicated server starts and stops cleanly with the mod. No player joined it.
 
-**Read from the 26.1.2 / NeoForge 26.1.2.129 sources and jars**
+**Read from the 26.1.2 / NeoForge 26.1.2.129 sources and jars** (after the retarget to .127: it compiles, tests pass, the dev server starts, and the mixin target descriptors were re-checked against the .127 jar; the source reading below was not repeated)
 - Mixin targets (descriptors checked with `javap`): `HumanoidModel.setupAnim(HumanoidRenderState)`, `PlayerModel.setupAnim(AvatarRenderState)`, `AvatarRenderer.setupRotations(AvatarRenderState, PoseStack, float, float)`, `ServerGamePacketListenerImpl.teleport(PositionMoveRotation, Set)`.
 - `handleMovePlayer` accepts a move without correction when `player.noPhysics` is true. `Player.tick` resets `noPhysics` every tick, so it is set again in `PlayerTickEvent.Post`.
 - The "floating too long" kick applies to a hang; `resetFlyingTicks()` is called every server tick.
@@ -93,6 +93,7 @@
 The layer collision heights are from my knowledge of vanilla and were not tested in a world. Raising `MaxLedgeHeight` to 4.5 and lowering `MinLedgeHeight` to 1.9 would cover some of the edge cases.
 
 ## Surprises, problems, deviations
+- The prompt named NeoForge 26.1.2.129 (copied from Weather of Arrakis), but the mod pack runs 26.1.2.127. The first jar required `[26.1.2.129,)` and would not have loaded there. Now built against 26.1.2.127 and requires `[26.1.2.127,)`.
 - The folder already had `git init` (branch `master`, no commits) and an IntelliJ Gradle skeleton staged. I replaced `build.gradle.kts` and `settings.gradle.kts` with the Weather of Arrakis style setup and unstaged and ignored `.idea/` (files left on disk). IDEA will need a Gradle reload.
 - Added checks the prompt did not ask for:
   - Something must be underfoot at the end position, so thin lips such as panes are refused.
