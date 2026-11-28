@@ -4,6 +4,7 @@ import com.paulorchard.islandcraft.movementofarrakis.core.ClimbTimeline;
 import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
@@ -21,14 +22,21 @@ final class ClimbRenderModifier extends AvatarRenderStateModifier {
         state.z = frame.z();
         if (c.poseDone(state.partialTick)) return;
 
-        state.setRenderData(ClimbRender.POSE, frame.pose());
-        state.bodyRot = c.timeline.plan().yaw();
-        state.yRot = 0;
+        state.setRenderData(ClimbRender.FRAME, frame);
+        float faceYaw = c.timeline.plan().yaw();
+        if (frame.blend() >= 0) {
+            // Lead-in of a direct climb: the vanilla pose is the starting point, so keep the head looking
+            // where it was, relative to the squared body.
+            state.yRot = Mth.wrapDegrees(state.yRot + state.bodyRot - faceYaw);
+        } else {
+            state.yRot = 0;
+            state.attackTime = 0;
+            state.walkAnimationSpeed = 0;
+        }
+        state.bodyRot = faceYaw;
         state.isCrouching = false;
         state.isFallFlying = false;
         state.swimAmount = 0;
-        state.attackTime = 0;
-        state.walkAnimationSpeed = 0;
         state.capeFlap = 0;
         state.capeLean = 0;
         state.capeLean2 = 0;

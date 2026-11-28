@@ -83,25 +83,33 @@ public final class ServerClimbs {
             MovementOfArrakis.LOGGER.info("Grab refused for {}: {}", name, refusal);
             ClimbPlan none = new ClimbPlan(dir, 0, 0, 0, msg.x(), msg.y(), msg.z());
             PacketDistributor.sendToPlayer(player,
-                    new ClimbPayload(player.getId(), ClimbPayload.Kind.REFUSED, none, 0, 1, 0, -1));
+                    new ClimbPayload(player.getId(), ClimbPayload.Kind.REFUSED, none, 0, -1, 1, 0, -1));
             return;
         }
 
         ClimbPlan plan = result.plan();
         Climb c = new Climb();
-        c.timeline = new ClimbTimeline(plan, Clips.get(), MovementConfig.RISE_SECONDS.get().floatValue());
+        c.timeline = new ClimbTimeline(plan, Clips.get(), MovementConfig.RISE_SECONDS.get().floatValue(),
+                MovementConfig.directLead(result.height()));
+        if (c.timeline.direct()) {
+            // A direct climb is a pull-up from the first tick.
+            c.pullTick = 0;
+            c.pullStart = 0;
+        }
         c.level = player.level();
         c.lip = ClimbWorld.lipPos(c.level, plan);
         c.lipShape = ClimbWorld.shapeAt(c.level, c.lip);
         c.slow = slow;
         c.envelope = envelope(c.timeline);
-        ClimbTimeline.Frame end = c.timeline.sample(c.timeline.endTime(c.timeline.rise()), c.timeline.rise());
+        double endPullStart = c.timeline.direct() ? 0 : c.timeline.rise();
+        ClimbTimeline.Frame end = c.timeline.sample(c.timeline.endTime(endPullStart), endPullStart);
         c.end = new Vec3(end.x(), end.y(), end.z());
         RELEASING.remove(player.getUUID());
         CLIMBS.put(player.getUUID(), c);
         ClimbWorld.hold(player, plan.yaw());
         broadcast(player, c, ClimbPayload.Kind.STATE);
-        MovementOfArrakis.LOGGER.info("Grab accepted for {}: ledge {} high at {}", name,
+        MovementOfArrakis.LOGGER.info("Grab accepted for {}: {}, ledge {} high at {}", name,
+                c.timeline.direct() ? "direct climb" : "hang",
                 String.format(Locale.ROOT, "%.3f", result.height()), c.lip.toShortString());
     }
 
@@ -110,6 +118,7 @@ public final class ServerClimbs {
         Climb c = CLIMBS.get(player.getUUID());
         if (c == null) return;
         if (!msg.pull()) {
+            if (c.timeline.direct()) return; // sneak does not interrupt a direct climb
             release(player, ClimbPayload.Kind.RELEASED, "let go");
         } else if (c.pullTick < 0 && !ClimbWorld.fits(player, c.end)) {
             release(player, ClimbPayload.Kind.RELEASED, "no room to stand on top any more");
@@ -125,7 +134,7 @@ public final class ServerClimbs {
     private static AABB envelope(ClimbTimeline t) {
         ClimbPlan p = t.plan();
         AABB box = new AABB(p.startX(), p.startY(), p.startZ(), p.startX(), p.startY(), p.startZ());
-        double pullStart = t.rise();
+        double pullStart = t.direct() ? 0 : t.rise();
         for (double s = 0; s <= t.endTime(pullStart); s += 0.02) {
             ClimbTimeline.Frame f = t.sample(s, s >= pullStart ? pullStart : -1);
             box = box.minmax(new AABB(f.x(), f.y(), f.z(), f.x(), f.y(), f.z()));
@@ -193,7 +202,8 @@ public final class ServerClimbs {
         ClimbWorld.letGo(player);
         player.setOnGround(true);
         broadcast(player, c, ClimbPayload.Kind.FINISHED);
-        MovementOfArrakis.LOGGER.info("Pull-up finished for {}", player.getPlainTextName());
+        MovementOfArrakis.LOGGER.info("{} finished for {}", c.timeline.direct() ? "Direct climb" : "Pull-up",
+                player.getPlainTextName());
     }
 
     static void release(ServerPlayer player, ClimbPayload.Kind kind, String why) {
@@ -214,7 +224,7 @@ public final class ServerClimbs {
     }
 
     private static ClimbPayload payload(ServerPlayer player, Climb c, ClimbPayload.Kind kind) {
-        return new ClimbPayload(player.getId(), kind, c.timeline.plan(), (float) c.timeline.rise(), c.slow,
+        return new ClimbPayload(player.getId(), kind, c.timeline.plan(), (float) c.timeline.rise(), (float) c.timeline.lead(), c.slow,
                 c.time(), c.pullStart);
     }
 

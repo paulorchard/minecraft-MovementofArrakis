@@ -39,10 +39,12 @@ public record Clips(Clip hang, Clip pull) {
         JsonArray keys = json.getAsJsonArray("keys");
         int n = keys.size();
         double[] times = new double[n];
+        String[] names = new String[n];
         double[][] channels = new double[Pose.CHANNELS][n];
         for (int k = 0; k < n; k++) {
             JsonObject key = keys.get(k).getAsJsonObject();
             times[k] = key.get("t").getAsDouble();
+            names[k] = key.get("name").getAsString();
             JsonObject pose = key.getAsJsonObject("pose");
             channels[Pose.UP][k] = pose.get("up").getAsDouble();
             channels[Pose.GAP][k] = pose.get("gap").getAsDouble();
@@ -52,6 +54,6 @@ public record Clips(Clip hang, Clip pull) {
                 for (int a = 0; a < 3; a++) channels[Pose.HEAD + p * 3 + a][k] = rot.get(a).getAsDouble();
             }
         }
-        return new Clip(json.get("dur").getAsDouble(), json.get("loop").getAsBoolean(), times, channels);
+        return new Clip(json.get("dur").getAsDouble(), json.get("loop").getAsBoolean(), names, times, channels);
     }
 }

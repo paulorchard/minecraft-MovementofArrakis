@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class HumanoidModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("RETURN"))
     private void arrakisMovement$pose(HumanoidRenderState state, CallbackInfo ci) {
-        ClimbRender.applyModel((HumanoidModel<?>) (Object) this, state);
+        ClimbRender.applyBase((HumanoidModel<?>) (Object) this, state);
     }
 }

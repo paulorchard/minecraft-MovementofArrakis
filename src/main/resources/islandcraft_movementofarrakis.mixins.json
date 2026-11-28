@@ -4,6 +4,13 @@
   "package": "com.paulorchard.islandcraft.movementofarrakis.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["ServerGamePacketListenerImplMixin"],
-  "client": ["client.AvatarRendererMixin", "client.HumanoidModelMixin", "client.PlayerModelMixin"],
+  "client": [
+    "client.AvatarRendererMixin",
+    "client.HumanoidModelMixin",
+    "client.ItemInHandRendererMixin",
+    "client.LivingEntityAccessor",
+    "client.PlayerClimbingMixin",
+    "client.PlayerModelMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

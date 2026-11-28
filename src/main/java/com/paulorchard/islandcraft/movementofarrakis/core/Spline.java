@@ -30,6 +30,11 @@ public final class Spline {
                 + slope(times, values, i + 1, loop, dur) * h * (u3 - u2);
     }
 
+    /** The slope the curve has as it passes key {@code j}. */
+    public static double keySlope(double[] times, double[] values, int j, boolean loop, double dur) {
+        return slope(times, values, j, loop, dur);
+    }
+
     private static double time(double[] times, int i, boolean loop, double dur) {
         if (!loop) return times[i];
         int w = Math.floorDiv(i, times.length);

@@ -44,7 +44,7 @@ class SplineTest {
     @Test
     void timelineIsContinuousFromGrabToStanding() {
         ClimbPlan plan = new ClimbPlan(0, 10.0, 0.5, 67.0, 0.5, 64.0, 9.4);
-        ClimbTimeline timeline = new ClimbTimeline(plan, clips, 0.3);
+        ClimbTimeline timeline = new ClimbTimeline(plan, clips, 0.3, -1);
         double pullStart = 0.3 + 0.7;
         ClimbTimeline.Frame previous = timeline.sample(0, -1);
         assertEquals(64.0, previous.y(), 1e-9);

@@ -9,10 +9,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /**
  * Server tells clients about a player's climb.
  *
+ * @param lead lead-in seconds of a direct climb, or negative for a hang climb
  * @param time clip seconds already elapsed
- * @param pullStart clip time at which the pull-up began, or negative
+ * @param pullStart clip time at which the pull-up began, or negative (0 for a direct climb)
  */
-public record ClimbPayload(int entityId, Kind kind, ClimbPlan plan, float rise, float slow,
+public record ClimbPayload(int entityId, Kind kind, ClimbPlan plan, float rise, float lead, float slow,
                            float time, float pullStart) implements CustomPacketPayload {
     public enum Kind {
         /** A climb is in progress (sent on grab, on pull-up and to players who start tracking). */
@@ -40,6 +41,7 @@ public record ClimbPayload(int entityId, Kind kind, ClimbPlan plan, float rise, 
                 buf.writeDouble(p.plan.startY());
                 buf.writeDouble(p.plan.startZ());
                 buf.writeFloat(p.rise);
+                buf.writeFloat(p.lead);
                 buf.writeFloat(p.slow);
                 buf.writeFloat(p.time);
                 buf.writeFloat(p.pullStart);
@@ -47,7 +49,7 @@ public record ClimbPayload(int entityId, Kind kind, ClimbPlan plan, float rise, 
             buf -> new ClimbPayload(buf.readVarInt(), buf.readEnum(Kind.class),
                     new ClimbPlan(buf.readByte(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                             buf.readDouble(), buf.readDouble(), buf.readDouble()),
-                    buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
 
     @Override
     public Type<ClimbPayload> type() {

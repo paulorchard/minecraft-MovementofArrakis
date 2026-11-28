@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("RETURN"))
     private void arrakisMovement$pose(AvatarRenderState state, CallbackInfo ci) {
-        ClimbRender.applyModel((PlayerModel) (Object) this, state);
+        ClimbRender.applyFinal((PlayerModel) (Object) this, state);
     }
 }

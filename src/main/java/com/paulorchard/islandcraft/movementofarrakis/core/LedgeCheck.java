@@ -46,6 +46,11 @@ public final class LedgeCheck {
 
     private LedgeCheck() {}
 
+    /** Whether a ledge of this height is climbed in one movement instead of via the hang. */
+    public static boolean direct(double height, double hangMinHeight) {
+        return height < hangMinHeight - EPS;
+    }
+
     /** Local frame: depth runs forward from the player's centre, lateral is the world coordinate across. */
     private record Frame(Boxes boxes, int dir, double px, double pz) {
         boolean alongX() {
