@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.paulorchard.islandcraft.movementofarrakis.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["ServerGamePacketListenerImplMixin"],
+  "client": ["client.AvatarRendererMixin", "client.HumanoidModelMixin", "client.PlayerModelMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

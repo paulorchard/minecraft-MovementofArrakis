@@ -1,0 +1,12 @@
+{
+"hang":{"dur":2.4,"loop":true,"keys":[
+{"t":0,"name":"Settle","pose":{"up":-1.82,"gap":0.26,"lean":0,"head":[-12,0,0],"body":[0,0,0],"rightArm":[-155,-8,8],"leftArm":[-155,8,-8],"rightLeg":[-14,-4,4],"leftLeg":[6,4,-4]}},
+{"t":1.2,"name":"Sway","pose":{"up":-1.85,"gap":0.26,"lean":2,"head":[-8,6,0],"body":[0,0,0],"rightArm":[-157,-9,9],"leftArm":[-153,7,-7],"rightLeg":[2,-4,4],"leftLeg":[-10,4,-4]}}]},
+"pull":{"dur":0.75,"loop":false,"keys":[
+{"t":0,"name":"Hang","pose":{"up":-1.82,"gap":0.26,"lean":0,"head":[-12,0,0],"body":[0,0,0],"rightArm":[-155,-8,8],"leftArm":[-155,8,-8],"rightLeg":[-14,-4,4],"leftLeg":[6,4,-4]}},
+{"t":0.1,"name":"Dip","pose":{"up":-1.9,"gap":0.27,"lean":-3,"head":[-22,0,0],"body":[0,0,0],"rightArm":[-159,-8,8],"leftArm":[-159,8,-8],"rightLeg":[8,-4,4],"leftLeg":[-4,4,-4]}},
+{"t":0.26,"name":"Drive","pose":{"up":-1.15,"gap":0.38,"lean":6,"head":[-18,0,0],"body":[0,0,0],"rightArm":[-83,-8,10],"leftArm":[-83,8,-10],"rightLeg":[-62,-11,17],"leftLeg":[22,11,-17]}},
+{"t":0.4,"name":"Crest","pose":{"up":-0.7,"gap":0.32,"lean":18,"head":[-14,0,0],"body":[0,0,0],"rightArm":[-35,-8,10],"leftArm":[-35,8,-10],"rightLeg":[28,-8,8],"leftLeg":[-68,8,-8]}},
+{"t":0.55,"name":"Over","pose":{"up":0.08,"gap":0.04,"lean":24,"head":[-10,0,0],"body":[0,0,0],"rightArm":[14,-8,12],"leftArm":[14,8,-12],"rightLeg":[-72,-6,6],"leftLeg":[24,6,-6]}},
+{"t":0.75,"name":"Stand","pose":{"up":0,"gap":-0.55,"lean":0,"head":[0,0,0],"body":[0,0,0],"rightArm":[0,0,4],"leftArm":[0,0,-4],"rightLeg":[0,0,0],"leftLeg":[0,0,0]}}]}
+}
