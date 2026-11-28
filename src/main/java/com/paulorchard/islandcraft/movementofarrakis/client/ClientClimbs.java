@@ -57,6 +57,11 @@ public final class ClientClimbs {
         return OTHERS.get(entityId);
     }
 
+    /** The local player's climb while it is running, else null. */
+    static @Nullable ClientClimb ownClimb() {
+        return own != null && owner == Minecraft.getInstance().player ? own : null;
+    }
+
     @SubscribeEvent
     static void input(MovementInputUpdateEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer player)) return;
@@ -66,7 +71,10 @@ public final class ClientClimbs {
         jumpWasDown = keys.jump();
         sneakWasDown = keys.shift();
         if (!keys.jump()) swallowJump = false;
-        if (own != null && owner != player) clearOwn();
+        if (own != null && owner != player) {
+            clearOwn();
+            FirstPersonView.clear();
+        }
 
         if (own == null) {
             if (jumpPressed) tryGrab(player);
@@ -145,6 +153,7 @@ public final class ClientClimbs {
             ClimbTimeline.Frame end = c.timeline.sample(c.timeline.endTime(c.pullStart), c.pullStart);
             player.setPos(end.x(), end.y(), end.z());
             clearOwn();
+            FirstPersonView.fadeOut(); // nothing left to fade unless the settings were changed
             ClimbWorld.letGo(player);
             player.setOnGround(true);
             return;
@@ -158,6 +167,8 @@ public final class ClientClimbs {
         if (own == null) return;
         ClimbPlan plan = own.timeline.plan();
         clearOwn();
+        if (player.isAlive()) FirstPersonView.fadeOut();
+        else FirstPersonView.clear();
         ClimbWorld.moveClear(player, plan);
         ClimbWorld.letGo(player);
     }
@@ -177,10 +188,12 @@ public final class ClientClimbs {
                 case RELEASED -> release(player);
                 case TELEPORTED -> {
                     clearOwn();
+                    FirstPersonView.clear();
                     ClimbWorld.letGo(player);
                 }
                 case REFUSED -> {
                     clearOwn();
+                    FirstPersonView.fadeOut();
                     ClimbWorld.letGo(player);
                     player.setPos(msg.plan().startX(), msg.plan().startY(), msg.plan().startZ());
                     if (debug) say(player, "the server refused the grab");
@@ -235,7 +248,7 @@ public final class ClientClimbs {
 
     @SubscribeEvent
     static void renderHand(RenderHandEvent event) {
-        if (own != null && ClientConfig.hands().hidesHands(ClientConfig.firstPersonModel())) {
+        if (own != null && ClientConfig.hands().hidesVanillaHands()) {
             event.setCanceled(true);
         }
     }
@@ -248,6 +261,7 @@ public final class ClientClimbs {
     @SubscribeEvent
     static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
         clearOwn();
+        FirstPersonView.clear();
         OTHERS.clear();
         slow = 1.0F;
         debug = false;

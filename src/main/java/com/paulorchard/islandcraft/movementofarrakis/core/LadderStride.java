@@ -9,11 +9,11 @@ public final class LadderStride {
 
     /** @param y the player's current Y in blocks. Leaves up, gap and lean at zero. */
     public static double[] pose(double y) {
-        double f = -Math.cos(y * 2.0) * 0.35;
+        double f = -Math.cos(y * 3.6) * 0.5;
         double[] p = new double[Pose.CHANNELS];
         p[Pose.HEAD] = -20;
-        limb(p, Pose.RIGHT_ARM, -1.7 - f, -0.2, 0.3);
-        limb(p, Pose.LEFT_ARM, -1.7 + f, 0.2, -0.3);
+        limb(p, Pose.RIGHT_ARM, -1.3 - f, -0.2, 0.3);
+        limb(p, Pose.LEFT_ARM, -1.3 + f, 0.2, -0.3);
         limb(p, Pose.RIGHT_LEG, -1.0 - f, -0.2, 0.3);
         limb(p, Pose.LEFT_LEG, -1.0 + f, 0.2, -0.3);
         return p;

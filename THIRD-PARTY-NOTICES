@@ -3,7 +3,7 @@ THIRD-PARTY NOTICES - IslandCraft - Movement of Arrakis
 1. Not Enough Animations, by tr7zw
    Covers: the "ladder stride" arm and leg formula used while rising into a ledge hang, in
    src/main/java/com/paulorchard/islandcraft/movementofarrakis/core/LadderStride.java
-   (derived from Not Enough Animations' ladder animation). No other code is taken from it,
+   (derived from Not Enough Animations' ladder animation, with retuned values). No other code is taken from it,
    and this mod does not depend on it.
    Full text of the LICENSE file shipped in notenoughanimations-neoforge-1.12.7-mc26.1.2.jar:
 

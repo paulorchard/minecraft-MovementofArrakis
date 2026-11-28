@@ -8,31 +8,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HandsModeTest {
     @Test
-    void autoFollowsFirstPersonModel() {
-        assertTrue(HandsMode.auto.hidesHands(true));
-        assertFalse(HandsMode.auto.hidesHands(false));
-    }
-
-    @Test
-    void hiddenAndVanillaIgnoreFirstPersonModel() {
-        for (boolean present : new boolean[] {true, false}) {
-            assertTrue(HandsMode.parse("hidden").hidesHands(present));
-            assertFalse(HandsMode.parse("vanilla").hidesHands(present));
+    void oldValuesBecomeArms() {
+        for (String old : new String[] {"auto", "climbing", "AUTO"}) {
+            assertTrue(HandsMode.isSavable(old));
+            assertTrue(HandsMode.isOld(old));
+            assertEquals(HandsMode.arms, HandsMode.parse(old));
         }
     }
 
     @Test
-    void oldClimbingIsAcceptedAndBecomesAuto() {
-        assertTrue(HandsMode.isSavable("climbing"));
-        assertTrue(HandsMode.isOld("climbing"));
-        assertEquals(HandsMode.auto, HandsMode.parse("climbing"));
-    }
-
-    @Test
-    void savedValuesAreKeptAndNonsenseIsNotSavable() {
+    void hiddenAndVanillaAreKept() {
         assertEquals(HandsMode.hidden, HandsMode.parse("hidden"));
         assertEquals(HandsMode.vanilla, HandsMode.parse("VANILLA"));
         assertFalse(HandsMode.isOld("hidden"));
+        assertFalse(HandsMode.isOld("vanilla"));
         assertFalse(HandsMode.isSavable("sideways"));
+    }
+
+    @Test
+    void onlyVanillaShowsVanillaHands() {
+        assertTrue(HandsMode.arms.hidesVanillaHands());
+        assertTrue(HandsMode.hidden.hidesVanillaHands());
+        assertFalse(HandsMode.vanilla.hidesVanillaHands());
     }
 }

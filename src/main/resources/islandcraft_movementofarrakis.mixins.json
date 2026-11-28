@@ -6,6 +6,7 @@
   "mixins": ["ServerGamePacketListenerImplMixin"],
   "client": [
     "client.AvatarRendererMixin",
+    "client.CameraMixin",
     "client.HumanoidModelMixin",
     "client.PlayerModelMixin"
   ],
