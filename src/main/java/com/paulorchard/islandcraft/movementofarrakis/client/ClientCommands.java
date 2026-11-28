@@ -2,6 +2,7 @@ package com.paulorchard.islandcraft.movementofarrakis.client;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.paulorchard.islandcraft.movementofarrakis.MovementOfArrakis;
+import com.paulorchard.islandcraft.movementofarrakis.core.HandsMode;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -22,15 +23,15 @@ public final class ClientCommands {
     static void register(RegisterClientCommandsEvent event) {
         LiteralArgumentBuilder<CommandSourceStack> hands = Commands.literal("hands").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal(
-                    "First-person hands: " + ClientConfig.FIRST_PERSON_HANDS.get()), false);
+                    "First-person hands: " + ClientConfig.hands().describe(ClientConfig.firstPersonModel())), false);
             return 1;
         });
-        for (ClientConfig.Hands mode : ClientConfig.Hands.values()) {
+        for (HandsMode mode : HandsMode.values()) {
             hands.then(Commands.literal(mode.name()).executes(ctx -> {
-                ClientConfig.FIRST_PERSON_HANDS.set(mode);
-                ClientConfig.FIRST_PERSON_HANDS.save();
-                MovementOfArrakis.LOGGER.info("First-person hands set to {}", mode);
-                ctx.getSource().sendSuccess(() -> Component.literal("First-person hands: " + mode), false);
+                ClientConfig.setHands(mode);
+                String line = mode.describe(ClientConfig.firstPersonModel());
+                MovementOfArrakis.LOGGER.info("First-person hands set to {}", line);
+                ctx.getSource().sendSuccess(() -> Component.literal("First-person hands: " + line), false);
                 return 1;
             }));
         }

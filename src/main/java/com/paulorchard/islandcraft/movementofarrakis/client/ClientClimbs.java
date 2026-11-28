@@ -7,7 +7,6 @@ import com.paulorchard.islandcraft.movementofarrakis.core.ClimbPlan;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbTimeline;
 import com.paulorchard.islandcraft.movementofarrakis.core.Clips;
 import com.paulorchard.islandcraft.movementofarrakis.core.LedgeCheck;
-import com.paulorchard.islandcraft.movementofarrakis.mixin.client.LivingEntityAccessor;
 import com.paulorchard.islandcraft.movementofarrakis.net.ActionPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.GrabPayload;
@@ -34,7 +33,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 /** Predicts and drives the local player's climb, and plays the climbs of other players. */
 @EventBusSubscriber(modid = MovementOfArrakis.MOD_ID, value = Dist.CLIENT)
@@ -57,23 +55,6 @@ public final class ClientClimbs {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && player.getId() == entityId) return owner == player ? own : null;
         return OTHERS.get(entityId);
-    }
-
-    /**
-     * Whether this client should report {@code player} as being on a climbable. Only ever true for the local
-     * player object during its own climb; also called on the server thread with server players.
-     */
-    public static boolean reportsClimbing(Player player) {
-        // The flag drops a tick before the climb is cleared, so no ladder animation shows once the pose has ended.
-        return player instanceof LocalPlayer && own != null && player == owner
-                && !(own.pullStart >= 0 && own.time(own.ticks) >= own.timeline.endTime(own.pullStart))
-                && ClientConfig.FIRST_PERSON_HANDS.get() == ClientConfig.Hands.climbing;
-    }
-
-    /** Whether the first-person hands should be drawn empty. */
-    public static boolean showsEmptyHands() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && reportsClimbing(player);
     }
 
     @SubscribeEvent
@@ -124,7 +105,6 @@ public final class ClientClimbs {
         ClientClimb c = new ClientClimb(new ClimbTimeline(result.plan(), Clips.get(),
                 MovementConfig.RISE_SECONDS.get().floatValue(), lead), slow, 0);
         if (c.timeline.direct()) c.pullStart = 0; // already on the way up: no second press
-        c.lip = ClimbWorld.lipPos(player.level(), result.plan());
         own = c;
         owner = player;
         swallowJump = true;
@@ -172,27 +152,6 @@ public final class ClientClimbs {
         ClimbTimeline.Frame frame = c.timeline.sample(c.time(c.ticks), c.pullStart);
         ClimbWorld.hold(player, c.timeline.plan().yaw());
         player.setPos(frame.x(), frame.y(), frame.z());
-        if (reportsClimbing(player)) {
-            // Looks like ladder movement to anything that reads velocity. The position above is already set,
-            // and it is set again next tick, so this moves nothing.
-            player.setDeltaMovement(0, frame.y() - c.lastY, 0);
-            setClimbablePos(player, c);
-        } else {
-            restoreClimbablePos(player, c);
-        }
-        c.lastY = frame.y();
-    }
-
-    private static void setClimbablePos(LocalPlayer player, ClientClimb c) {
-        LivingEntityAccessor access = (LivingEntityAccessor) player;
-        if (c.savedClimbablePos == null) c.savedClimbablePos = access.arrakisMovement$getLastClimbablePos();
-        access.arrakisMovement$setLastClimbablePos(Optional.ofNullable(c.lip));
-    }
-
-    private static void restoreClimbablePos(LocalPlayer player, ClientClimb c) {
-        if (c.savedClimbablePos == null) return;
-        ((LivingEntityAccessor) player).arrakisMovement$setLastClimbablePos(c.savedClimbablePos);
-        c.savedClimbablePos = null;
     }
 
     private static void release(LocalPlayer player) {
@@ -203,9 +162,7 @@ public final class ClientClimbs {
         ClimbWorld.letGo(player);
     }
 
-    /** Every way a climb ends comes through here: the climbing flag and its traces go with it. */
     private static void clearOwn() {
-        if (own != null && owner != null) restoreClimbablePos(owner, own);
         own = null;
         owner = null;
     }
@@ -278,9 +235,14 @@ public final class ClientClimbs {
 
     @SubscribeEvent
     static void renderHand(RenderHandEvent event) {
-        if (own != null && ClientConfig.FIRST_PERSON_HANDS.get() == ClientConfig.Hands.hidden) {
+        if (own != null && ClientConfig.hands().hidesHands(ClientConfig.firstPersonModel())) {
             event.setCanceled(true);
         }
+    }
+
+    @SubscribeEvent
+    static void loggedIn(ClientPlayerNetworkEvent.LoggingIn event) {
+        ClientConfig.report();
     }
 
     @SubscribeEvent

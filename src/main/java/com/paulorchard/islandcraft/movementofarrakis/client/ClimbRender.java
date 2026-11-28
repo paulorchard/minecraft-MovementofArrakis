@@ -21,7 +21,7 @@ public final class ClimbRender {
     /*
      * The pose the model had from vanilla alone, kept for a direct climb's lead-in. Filled at the end of
      * HumanoidModel.setupAnim, before other mods pose at the end of PlayerModel.setupAnim, so that their
-     * poses (a ladder pose, since this player may report climbing) never leak into the blend.
+     * poses never leak into the blend.
      */
     private static final float[] VANILLA = new float[18];
     private static @Nullable HumanoidModel<?> vanillaOwner;
