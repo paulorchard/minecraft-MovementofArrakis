@@ -3,10 +3,13 @@ package com.paulorchard.islandcraft.movementofarrakis.client;
 import com.paulorchard.islandcraft.movementofarrakis.ClimbWorld;
 import com.paulorchard.islandcraft.movementofarrakis.MovementConfig;
 import com.paulorchard.islandcraft.movementofarrakis.MovementOfArrakis;
+import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMove;
+import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMoveEvent;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbPlan;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbTimeline;
 import com.paulorchard.islandcraft.movementofarrakis.core.Clips;
 import com.paulorchard.islandcraft.movementofarrakis.core.LedgeCheck;
+import com.paulorchard.islandcraft.movementofarrakis.core.PullGate;
 import com.paulorchard.islandcraft.movementofarrakis.net.ActionPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.GrabPayload;
@@ -18,6 +21,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -25,6 +29,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.Nullable;
@@ -62,7 +67,15 @@ public final class ClientClimbs {
         return own != null && owner == Minecraft.getInstance().player ? own : null;
     }
 
-    @SubscribeEvent
+    static boolean isOwnClimbing(Player player) {
+        return own != null && owner == player;
+    }
+
+    /**
+     * HIGH, so that a mod which blocks ordinary jumps by editing the input at NORMAL or lower runs after
+     * this has seen the press.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
     static void input(MovementInputUpdateEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer player)) return;
         Input keys = event.getInput().keyPresses;
@@ -102,6 +115,10 @@ public final class ClientClimbs {
         if (refusal == null && !player.onGround()) refusal = "not on the ground";
         if (refusal == null && !result.ok()) refusal = result.fail().text;
         float lead = refusal == null ? MovementConfig.directLead(result.height()) : -1;
+        // Last gate. A refused press is left alone, so it jumps as it would with no ledge there.
+        if (refusal == null && !allowed(player, lead >= 0 ? ClimbMove.DIRECT_CLIMB : ClimbMove.GRAB)) {
+            refusal = "refused by another mod";
+        }
 
         if (debug && result.fail() != LedgeCheck.Fail.NO_WALL) {
             String height = Double.isNaN(result.height()) ? "" : String.format(Locale.ROOT, " (height %.3f)", result.height());
@@ -120,6 +137,10 @@ public final class ClientClimbs {
         ClientPacketDistributor.sendToServer(new GrabPayload(x, y, z, dir));
     }
 
+    private static boolean allowed(LocalPlayer player, ClimbMove move) {
+        return !NeoForge.EVENT_BUS.post(new ClimbMoveEvent.Check(player, move)).isCanceled();
+    }
+
     private static void say(Player player, String line) {
         MovementOfArrakis.LOGGER.info("[debug] {}", line);
         player.sendSystemMessage(Component.literal("[arrakis-movement] " + line));
@@ -136,16 +157,24 @@ public final class ClientClimbs {
         }
         double rise = c.timeline.rise();
         // Pressed during the rise: start exactly as the hang is reached. Pressed in the hang: start now.
-        if (c.pullQueued && c.pullStart < 0 && c.time(c.ticks + 1) >= rise) {
-            // Something may have been placed on top since the grab; if so, keep hanging.
-            ClimbTimeline.Frame end = c.timeline.sample(c.timeline.endTime(rise), rise);
-            if (ClimbWorld.fits(player, new Vec3(end.x(), end.y(), end.z()))) {
+        PullGate.Outcome pull = PullGate.decide(c.pullQueued, c.pullStart >= 0, c.time(c.ticks + 1), rise,
+                () -> {
+                    // Something may have been placed on top since the grab.
+                    ClimbTimeline.Frame end = c.timeline.sample(c.timeline.endTime(rise), rise);
+                    return ClimbWorld.fits(player, new Vec3(end.x(), end.y(), end.z()));
+                },
+                () -> allowed(player, ClimbMove.PULL_UP));
+        switch (pull) {
+            case START -> {
                 c.pullStart = Math.max(rise, c.time(c.ticks));
                 ClientPacketDistributor.sendToServer(new ActionPayload(true));
-            } else {
-                c.pullQueued = false;
-                if (debug) say(player, "no pull-up: no room to stand on top");
             }
+            case NO_ROOM, REFUSED -> {
+                c.pullQueued = false; // keep hanging
+                if (debug) say(player, pull == PullGate.Outcome.NO_ROOM
+                        ? "no pull-up: no room to stand on top" : "no pull-up: refused by another mod");
+            }
+            case WAIT -> {}
         }
         c.ticks++;
         // One tick past the end, so the last interpolated frames are still posed.

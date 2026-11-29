@@ -3,6 +3,8 @@ package com.paulorchard.islandcraft.movementofarrakis.server;
 import com.paulorchard.islandcraft.movementofarrakis.ClimbWorld;
 import com.paulorchard.islandcraft.movementofarrakis.MovementConfig;
 import com.paulorchard.islandcraft.movementofarrakis.MovementOfArrakis;
+import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMove;
+import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMoveEvent;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbPlan;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbTimeline;
 import com.paulorchard.islandcraft.movementofarrakis.core.Clips;
@@ -12,11 +14,13 @@ import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.GrabPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.SettingsPayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -78,6 +82,13 @@ public final class ServerClimbs {
             result = ClimbWorld.check(player, msg.x(), msg.y(), msg.z(), dir);
             if (!result.ok()) refusal = result.fail().text;
         }
+        float lead = -1;
+        ClimbMove move = ClimbMove.GRAB;
+        if (refusal == null) {
+            lead = MovementConfig.directLead(result.height());
+            if (lead >= 0) move = ClimbMove.DIRECT_CLIMB;
+            if (!allowed(player, move)) refusal = "refused by another mod"; // last gate
+        }
         String name = player.getPlainTextName();
         if (refusal != null) {
             MovementOfArrakis.LOGGER.info("Grab refused for {}: {}", name, refusal);
@@ -89,8 +100,7 @@ public final class ServerClimbs {
 
         ClimbPlan plan = result.plan();
         Climb c = new Climb();
-        c.timeline = new ClimbTimeline(plan, Clips.get(), MovementConfig.RISE_SECONDS.get().floatValue(),
-                MovementConfig.directLead(result.height()));
+        c.timeline = new ClimbTimeline(plan, Clips.get(), MovementConfig.RISE_SECONDS.get().floatValue(), lead);
         if (c.timeline.direct()) {
             // A direct climb is a pull-up from the first tick.
             c.pullTick = 0;
@@ -111,6 +121,20 @@ public final class ServerClimbs {
         MovementOfArrakis.LOGGER.info("Grab accepted for {}: {}, ledge {} high at {}", name,
                 c.timeline.direct() ? "direct climb" : "hang",
                 String.format(Locale.ROOT, "%.3f", result.height()), c.lip.toShortString());
+        NeoForge.EVENT_BUS.post(new ClimbMoveEvent.Performed(player, move));
+    }
+
+    /** Asks other mods; with debug on, tells the player when one of them says no. */
+    private static boolean allowed(ServerPlayer player, ClimbMove move) {
+        if (!NeoForge.EVENT_BUS.post(new ClimbMoveEvent.Check(player, move)).isCanceled()) return true;
+        if (DEBUG.contains(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("[arrakis-movement] server: another mod refused " + move));
+        }
+        return false;
+    }
+
+    public static boolean isClimbing(ServerPlayer player) {
+        return CLIMBS.containsKey(player.getUUID());
     }
 
     public static void onAction(ActionPayload msg, IPayloadContext ctx) {
@@ -122,11 +146,15 @@ public final class ServerClimbs {
             release(player, ClimbPayload.Kind.RELEASED, "let go");
         } else if (c.pullTick < 0 && !ClimbWorld.fits(player, c.end)) {
             release(player, ClimbPayload.Kind.RELEASED, "no room to stand on top any more");
+        } else if (c.pullTick < 0 && !allowed(player, ClimbMove.PULL_UP)) {
+            // The client asks first, so this is only reached if the two sides disagree.
+            release(player, ClimbPayload.Kind.RELEASED, "pull-up refused by another mod");
         } else if (c.pullTick < 0) {
             c.pullTick = c.ticks;
             c.pullStart = Math.max((float) c.timeline.rise(), c.time());
             broadcast(player, c, ClimbPayload.Kind.STATE);
             MovementOfArrakis.LOGGER.info("Pull-up started for {}", player.getPlainTextName());
+            NeoForge.EVENT_BUS.post(new ClimbMoveEvent.Performed(player, ClimbMove.PULL_UP));
         }
     }
 

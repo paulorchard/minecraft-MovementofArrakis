@@ -1,5 +1,6 @@
 package com.paulorchard.islandcraft.movementofarrakis.client;
 
+import com.paulorchard.islandcraft.movementofarrakis.ClimbState;
 import com.paulorchard.islandcraft.movementofarrakis.MovementOfArrakis;
 import com.paulorchard.islandcraft.movementofarrakis.core.HandsMode;
 import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
@@ -25,6 +26,7 @@ public final class MovementClient {
         modBus.addListener((RegisterRenderStateModifiersEvent event) ->
                 event.registerAvatarEntityModifier(new ClimbRenderModifier()));
         modBus.addListener(ArmRenderer::bake);
+        ClimbState.clientQuery(ClientClimbs::isOwnClimbing);
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(MovementClient::otherMods));
     }
 
