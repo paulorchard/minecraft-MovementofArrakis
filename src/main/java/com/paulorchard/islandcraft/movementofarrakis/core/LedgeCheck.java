@@ -10,7 +10,12 @@ public final class LedgeCheck {
         List<Box> in(Box area);
     }
 
-    public record Params(double minHeight, double maxHeight, double reach) {}
+    /** @param hangBelow how far below the lip the clear column must reach for a hang, or 0 not to ask */
+    public record Params(double minHeight, double maxHeight, double reach, double hangBelow) {
+        public Params(double minHeight, double maxHeight, double reach) {
+            this(minHeight, maxHeight, reach, 0);
+        }
+    }
 
     public enum Fail {
         NONE("ok"),
@@ -93,7 +98,8 @@ public final class LedgeCheck {
     public static Result check(Boxes boxes, double px, double py, double pz, int dir, Params params) {
         Frame f = new Frame(boxes, dir, px, pz);
         double l = f.lateral();
-        Box search = f.box(0, params.reach(), l - 0.001, l + 0.001, py + 0.5, py + params.maxHeight() + 3.0);
+        Box search = f.box(0, params.reach(), l - 0.001, l + 0.001, py + Math.min(0.5, params.minHeight() / 2),
+                py + params.maxHeight() + 3.0);
 
         boolean wall = false, tooClose = false;
         double bestGap = Double.MAX_VALUE, bestTop = Double.MAX_VALUE;
@@ -129,9 +135,10 @@ public final class LedgeCheck {
         // Keep the player where they are across the face; if that does not fit, move in from the block edge.
         double block = Math.floor(l);
         double centred = block + Math.max(HALF_WIDTH, Math.min(1 - HALF_WIDTH, l - block));
-        Fail fail = room(f, py, bestGap, bestTop, l);
+        Fail fail = room(f, py, bestGap, bestTop, l, params);
         double lateral = l;
-        if (fail != Fail.NONE && Math.abs(centred - l) > EPS && room(f, py, bestGap, bestTop, centred) == Fail.NONE) {
+        if (fail != Fail.NONE && Math.abs(centred - l) > EPS
+                && room(f, py, bestGap, bestTop, centred, params) == Fail.NONE) {
             fail = Fail.NONE;
             lateral = centred;
         }
@@ -141,7 +148,15 @@ public final class LedgeCheck {
         return new Result(Fail.NONE, bestTop - py, new ClimbPlan(dir, face, lateral, bestTop, px, py, pz));
     }
 
-    private static Fail room(Frame f, double py, double gap, double top, double lat) {
+    /** Whether the body can swing {@code depth} below the hang position, {@code hangBelow} under the lip. */
+    public static boolean clearBelow(Boxes boxes, ClimbPlan plan, double hangBelow, double depth) {
+        Frame f = new Frame(boxes, plan.dir(), plan.startX(), plan.startZ());
+        double gap = plan.startGap(), low = plan.topY() - hangBelow;
+        return !f.any(gap - COLUMN_DEPTH, gap, plan.lateral() - HALF_WIDTH, plan.lateral() + HALF_WIDTH,
+                low - depth, low);
+    }
+
+    private static Fail room(Frame f, double py, double gap, double top, double lat, Params params) {
         double l0 = lat - HALF_WIDTH, l1 = lat + HALF_WIDTH;
         double endNear = gap + END_DEPTH - HALF_WIDTH, endFar = gap + END_DEPTH + HALF_WIDTH;
         if (f.any(endNear, endFar, l0, l1, top, top + STAND_HEIGHT)) return Fail.NO_ROOM_ON_TOP;
@@ -149,7 +164,9 @@ public final class LedgeCheck {
         // Over the lip.
         if (f.any(gap, endFar, l0, l1, top, top + 1.88)) return Fail.WAY_BLOCKED;
         // In front of the face, from the lowest point of the hang and pull to head height over the lip.
-        if (f.any(gap - COLUMN_DEPTH, gap, l0, l1, Math.max(py, top - 1.9), top + 1.9)) return Fail.WAY_BLOCKED;
+        // A catch from above the hang position comes down to it, so that must be clear too.
+        double lowest = params.hangBelow() > 0 ? Math.min(py, top - params.hangBelow()) : py;
+        if (f.any(gap - COLUMN_DEPTH, gap, l0, l1, Math.max(lowest, top - 1.9), top + 1.9)) return Fail.WAY_BLOCKED;
         // Where the player starts, upwards.
         double from = f.lateral();
         if (f.any(-HALF_WIDTH, Math.min(HALF_WIDTH, gap), Math.min(l0, from - HALF_WIDTH),

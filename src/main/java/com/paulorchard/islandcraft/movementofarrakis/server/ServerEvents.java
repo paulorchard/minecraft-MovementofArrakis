@@ -6,6 +6,7 @@ import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -49,9 +50,16 @@ public final class ServerEvents {
         ServerClimbs.serverTick(event.getServer());
     }
 
+    /** LOWEST: halve what is left after everyone else has had their say. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void damaging(LivingDamageEvent.Pre event) {
+        ServerClimbs.catchDamage(event);
+    }
+
+    /** Any damage lets go, except the price of the catch itself. */
     @SubscribeEvent
     static void damaged(LivingDamageEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player && !ServerClimbs.isPayingCatch(player)) {
             ServerClimbs.release(player, ClimbPayload.Kind.RELEASED, "took damage");
         }
     }

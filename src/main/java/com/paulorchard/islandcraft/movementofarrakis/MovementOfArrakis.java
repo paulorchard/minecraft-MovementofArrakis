@@ -2,6 +2,7 @@ package com.paulorchard.islandcraft.movementofarrakis;
 
 import com.paulorchard.islandcraft.movementofarrakis.core.Clips;
 import com.paulorchard.islandcraft.movementofarrakis.net.ActionPayload;
+import com.paulorchard.islandcraft.movementofarrakis.net.CatchPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.GrabPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.SettingsPayload;
@@ -39,8 +40,9 @@ public final class MovementOfArrakis {
 
     /** Client-bound handlers are registered by the client entry point. */
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         registrar.playToServer(GrabPayload.TYPE, GrabPayload.CODEC, ServerClimbs::onGrab);
+        registrar.playToServer(CatchPayload.TYPE, CatchPayload.CODEC, ServerClimbs::onCatch);
         registrar.playToServer(ActionPayload.TYPE, ActionPayload.CODEC, ServerClimbs::onAction);
         registrar.playToClient(ClimbPayload.TYPE, ClimbPayload.CODEC);
         registrar.playToClient(SettingsPayload.TYPE, SettingsPayload.CODEC);

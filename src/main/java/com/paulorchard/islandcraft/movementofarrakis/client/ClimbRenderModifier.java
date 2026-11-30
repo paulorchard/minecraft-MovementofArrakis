@@ -17,9 +17,14 @@ final class ClimbRenderModifier extends AvatarRenderStateModifier {
         if (c == null) return;
         ClimbTimeline.Frame frame = c.renderFrame(state.partialTick);
         // Draw on the path at render time, so position and pose stay together for other players too.
-        state.x = frame.x();
-        state.y = frame.y();
-        state.z = frame.z();
+        // Except on the local player's first tick of a catch, where vanilla's own interpolation from the
+        // last position to the catch point is the way there.
+        boolean arriving = c.ticks == 0 && c.timeline.air() != null && c == ClientClimbs.ownClimb();
+        if (!arriving) {
+            state.x = frame.x();
+            state.y = frame.y();
+            state.z = frame.z();
+        }
         if (c.poseDone(state.partialTick)) return;
 
         state.setRenderData(ClimbRender.FRAME, frame);

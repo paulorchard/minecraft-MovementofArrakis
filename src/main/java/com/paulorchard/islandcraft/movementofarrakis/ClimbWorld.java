@@ -20,8 +20,13 @@ public final class ClimbWorld {
     private ClimbWorld() {}
 
     public static LedgeCheck.Result check(Player player, double x, double y, double z, int dir) {
+        return LedgeCheck.check(boxes(player), x, y, z, dir, MovementConfig.ledgeParams());
+    }
+
+    /** The block collision boxes this player would meet. */
+    public static LedgeCheck.Boxes boxes(Player player) {
         Level level = player.level();
-        LedgeCheck.Boxes boxes = area -> {
+        return area -> {
             List<Box> out = new ArrayList<>();
             AABB query = new AABB(area.minX(), area.minY(), area.minZ(), area.maxX(), area.maxY(), area.maxZ());
             for (VoxelShape shape : level.getBlockCollisions(player, query)) {
@@ -29,7 +34,6 @@ public final class ClimbWorld {
             }
             return out;
         };
-        return LedgeCheck.check(boxes, x, y, z, dir, MovementConfig.ledgeParams());
     }
 
     /** Why this player may not grab right now, or null. */

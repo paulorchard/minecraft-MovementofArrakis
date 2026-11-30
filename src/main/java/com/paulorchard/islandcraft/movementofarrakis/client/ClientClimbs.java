@@ -5,18 +5,22 @@ import com.paulorchard.islandcraft.movementofarrakis.MovementConfig;
 import com.paulorchard.islandcraft.movementofarrakis.MovementOfArrakis;
 import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMove;
 import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMoveEvent;
+import com.paulorchard.islandcraft.movementofarrakis.core.AirCatch;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbPlan;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbTimeline;
 import com.paulorchard.islandcraft.movementofarrakis.core.Clips;
+import com.paulorchard.islandcraft.movementofarrakis.core.JumpPrediction;
 import com.paulorchard.islandcraft.movementofarrakis.core.LedgeCheck;
 import com.paulorchard.islandcraft.movementofarrakis.core.PullGate;
 import com.paulorchard.islandcraft.movementofarrakis.net.ActionPayload;
+import com.paulorchard.islandcraft.movementofarrakis.net.CatchPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.ClimbPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.GrabPayload;
 import com.paulorchard.islandcraft.movementofarrakis.net.SettingsPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -54,6 +58,12 @@ public final class ClientClimbs {
     /** The jump key stays swallowed until released, so a held press does nothing more. */
     private static boolean swallowJump;
 
+    /** How long a jump pressed on the ground must be held before it can catch from the air. */
+    private static final int GROUND_PRESS_TICKS = 4;
+    /** Further than anything falls in a tick. */
+    private static final double MAX_STEP = 6.0;
+    private static final AirState AIR = new AirState();
+
     private ClientClimbs() {}
 
     static @Nullable ClientClimb climbOf(int entityId) {
@@ -83,14 +93,20 @@ public final class ClientClimbs {
         boolean sneakPressed = keys.shift() && !sneakWasDown;
         jumpWasDown = keys.jump();
         sneakWasDown = keys.shift();
-        if (!keys.jump()) swallowJump = false;
+        if (!keys.jump()) {
+            swallowJump = false;
+            AIR.disarm();
+        }
         if (own != null && owner != player) {
             clearOwn();
             FirstPersonView.clear();
         }
 
         if (own == null) {
-            if (jumpPressed) tryGrab(player);
+            if (jumpPressed) {
+                AIR.arm(player.onGround());
+                if (player.onGround()) tryGrab(player);
+            }
         } else if (sneakPressed && !own.timeline.direct()) {
             ClientPacketDistributor.sendToServer(new ActionPayload(false));
             release(player);
@@ -118,6 +134,7 @@ public final class ClientClimbs {
         // Last gate. A refused press is left alone, so it jumps as it would with no ledge there.
         if (refusal == null && !allowed(player, lead >= 0 ? ClimbMove.DIRECT_CLIMB : ClimbMove.GRAB)) {
             refusal = "refused by another mod";
+            AIR.disarm(); // do not ask again until jump is pressed again
         }
 
         if (debug && result.fail() != LedgeCheck.Fail.NO_WALL) {
@@ -130,11 +147,80 @@ public final class ClientClimbs {
         ClientClimb c = new ClientClimb(new ClimbTimeline(result.plan(), Clips.get(),
                 MovementConfig.RISE_SECONDS.get().floatValue(), lead), slow, 0);
         if (c.timeline.direct()) c.pullStart = 0; // already on the way up: no second press
+        begin(player, c);
+        ClientPacketDistributor.sendToServer(new GrabPayload(x, y, z, dir));
+    }
+
+    private static void begin(LocalPlayer player, ClientClimb c) {
         own = c;
         owner = player;
         swallowJump = true;
-        ClimbWorld.hold(player, result.plan().yaw());
-        ClientPacketDistributor.sendToServer(new GrabPayload(x, y, z, dir));
+        AIR.disarm();
+        ClimbWorld.hold(player, c.timeline.plan().yaw());
+    }
+
+    /**
+     * Looks for a ledge along the last tick's movement. This runs before the position is sent, so the server
+     * still has the player where the stretch begins.
+     */
+    private static void tryCatch(LocalPlayer player) {
+        Vec3 from = AIR.last, to = player.position();
+        if (from == null || !AIR.ready() || AIR.lastOnGround || !MovementConfig.AIR_CATCH.get()
+                || !MovementConfig.ENABLED.get()) {
+            return;
+        }
+        Vec3 moved = to.subtract(from);
+        if (moved.lengthSqr() > MAX_STEP * MAX_STEP) return; // teleported
+
+        int dir = ClimbPlan.dirFromYaw(player.getYRot());
+        LedgeCheck.Boxes boxes = ClimbWorld.boxes(player);
+        JumpPrediction.State jump = prediction(player);
+        Map<Double, Boolean> carried = new HashMap<>();
+        AirCatch.Result result = AirCatch.sweep(boxes, new double[] {from.x, from.y, from.z},
+                new double[] {to.x, to.y, to.z}, dir, AIR.lastFall, MovementConfig.airRules(),
+                top -> carried.computeIfAbsent(top, k -> JumpPrediction.carries(boxes, jump, k)));
+
+        AirCatch.Hit hit = result.hit();
+        String refusal = result.refusal();
+        double height = result.refusedHeight();
+        boolean over = hit != null && hit.type() == AirCatch.Type.OVER;
+        if (hit != null) {
+            height = hit.height();
+            refusal = ClimbWorld.stateRefusal(player);
+            if (refusal == null && !allowed(player, over ? ClimbMove.DIRECT_CLIMB : ClimbMove.GRAB)) {
+                refusal = "refused by another mod";
+                AIR.disarm();
+            }
+        }
+        if (refusal != null) {
+            if (debug && !AIR.reported) {
+                String h = Double.isNaN(height) ? "" : String.format(Locale.ROOT, " (h %.3f)", height);
+                say(player, "no catch: " + refusal + h);
+                AIR.reported = true;
+            }
+            return;
+        }
+        if (hit == null) return;
+
+        ClimbPlan plan = hit.plan();
+        ClimbTimeline.Air air = ClimbTimeline.Air.of(plan, over, moved.x, moved.y, moved.z, hit.dip());
+        ClientClimb c = new ClientClimb(new ClimbTimeline(plan, Clips.get(),
+                MovementConfig.CATCH_SECONDS.get().floatValue(), -1, air), slow, 0);
+        if (over) c.pullStart = 0;
+        player.setPos(plan.startX(), plan.startY(), plan.startZ());
+        begin(player, c);
+        ClientPacketDistributor.sendToServer(new CatchPayload(plan.startX(), plan.startY(), plan.startZ(), dir, over,
+                moved.x, moved.y, moved.z));
+    }
+
+    private static JumpPrediction.State prediction(LocalPlayer player) {
+        Vec3 v = player.getDeltaMovement();
+        // Vanilla's air control with forward held.
+        double push = 0.98 * (player.isSprinting() ? 0.026 : 0.02);
+        double yaw = Math.toRadians(player.getYRot());
+        return new JumpPrediction.State(player.getX(), player.getY(), player.getZ(), v.x, v.y, v.z, player.onGround(),
+                -Math.sin(yaw) * push, Math.cos(yaw) * push, player.getGravity(),
+                player.hasEffect(MobEffects.SLOW_FALLING), AIR.takeoffY);
     }
 
     private static boolean allowed(LocalPlayer player, ClimbMove move) {
@@ -149,8 +235,16 @@ public final class ClientClimbs {
     /** Runs at the end of the player's own tick, before the position is sent to the server. */
     @SubscribeEvent
     static void playerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LocalPlayer player) || own == null || player != owner) return;
-        ClientClimb c = own;
+        if (!(event.getEntity() instanceof LocalPlayer player)) return;
+        if (own != null && player == owner) drive(player, own);
+        else if (own == null) {
+            AIR.follow(player);
+            tryCatch(player);
+        }
+        AIR.remember(player, own != null);
+    }
+
+    private static void drive(LocalPlayer player, ClientClimb c) {
         if (!player.isAlive() || player.isSpectator() || player.getAbilities().flying || player.isPassenger()) {
             release(player);
             return;
@@ -221,11 +315,14 @@ public final class ClientClimbs {
                     ClimbWorld.letGo(player);
                 }
                 case REFUSED -> {
+                    boolean fromAir = own.timeline.air() != null;
                     clearOwn();
+                    AIR.disarm();
                     FirstPersonView.fadeOut();
                     ClimbWorld.letGo(player);
-                    player.setPos(msg.plan().startX(), msg.plan().startY(), msg.plan().startZ());
-                    if (debug) say(player, "the server refused the grab");
+                    // After a refused catch the server teleports the player itself, keeping their speed.
+                    if (!fromAir) player.setPos(msg.plan().startX(), msg.plan().startY(), msg.plan().startZ());
+                    if (debug) say(player, "the server refused the " + (fromAir ? "catch" : "grab"));
                 }
                 case STATE, FINISHED -> {}
             }
@@ -235,7 +332,7 @@ public final class ClientClimbs {
             case STATE -> {
                 ClientClimb c = OTHERS.get(msg.entityId());
                 if (c == null || !c.timeline.plan().equals(msg.plan())) {
-                    c = new ClientClimb(new ClimbTimeline(msg.plan(), Clips.get(), msg.rise(), msg.lead()),
+                    c = new ClientClimb(new ClimbTimeline(msg.plan(), Clips.get(), msg.rise(), msg.lead(), msg.air()),
                             msg.slow(), msg.time());
                     c.pullStart = msg.pullStart(); // may already be pulling if we started watching late
                     OTHERS.put(msg.entityId(), c);
@@ -295,5 +392,58 @@ public final class ClientClimbs {
         slow = 1.0F;
         debug = false;
         swallowJump = false;
+        AIR.disarm();
+        AIR.player = null;
+        AIR.last = null;
+    }
+
+    /** What catching from the air needs to know between ticks. */
+    private static final class AirState {
+        /** A jump press made while not climbing, still held. */
+        private boolean armed;
+        private boolean pressedOnGround;
+        private int heldTicks;
+        /** Whether debug has already said why this press caught nothing. */
+        boolean reported;
+        /** The player the fields below belong to. */
+        @Nullable LocalPlayer player;
+        @Nullable Vec3 last;
+        double lastFall;
+        boolean lastOnGround;
+        /** Height of the ground last stood on, or of the end of the last climb. */
+        double takeoffY;
+
+        void arm(boolean onGround) {
+            armed = true;
+            pressedOnGround = onGround;
+            heldTicks = 0;
+            reported = false;
+        }
+
+        void disarm() {
+            armed = false;
+        }
+
+        void follow(LocalPlayer current) {
+            if (player != current) {
+                player = current;
+                last = null;
+                takeoffY = current.getY();
+            }
+            if (armed) heldTicks++;
+        }
+
+        /** A press from the ground has to be held a moment, so that a tap never catches. */
+        boolean ready() {
+            return armed && (!pressedOnGround || heldTicks >= GROUND_PRESS_TICKS);
+        }
+
+        void remember(LocalPlayer current, boolean climbing) {
+            player = current;
+            last = current.position();
+            lastFall = climbing ? 0 : current.fallDistance;
+            lastOnGround = !climbing && current.onGround();
+            if (climbing || current.onGround()) takeoffY = current.getY();
+        }
     }
 }

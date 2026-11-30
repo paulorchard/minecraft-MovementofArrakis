@@ -29,6 +29,20 @@ public final class ArmMotion {
         return smooth((t - (rise - grabIn)) / grabIn);
     }
 
+    /** An air catch into a hang: the hands arrive over the whole catch. */
+    public static double catchWeight(double t, double pullStart, double catchTime, Source s) {
+        if (pullStart >= 0 && t >= pullStart) return releasing(t - pullStart, s);
+        return smooth(t / catchTime);
+    }
+
+    /**
+     * Going straight over: pull-clip time {@code from + t}, the hands arriving as the limbs blend in. The dip
+     * of such a climb is {@link #dip} with a lead of 0 and a join of {@code from}.
+     */
+    public static double overWeight(double t, double from, Source s) {
+        return smooth(t / 0.1) * releasing(from + t, s);
+    }
+
     private static double releasing(double pt, Source s) {
         return 1 - smooth((pt - s.get(ArmSetting.release)) / s.get(ArmSetting.releaseDur));
     }

@@ -76,7 +76,17 @@ public final class FirstPersonView {
             double lead = c.timeline.lead();
             double join = c.timeline.clips().pull().keyTime("Drive");
             ArmSetting.Source settings = ClientConfig::arm;
-            double w = ArmMotion.weight(t, c.pullStart, c.timeline.rise(), lead, join, settings);
+            double w;
+            if (c.timeline.over()) {
+                // The pull clip from its Crest key: the same view as a climb that has no lead-in.
+                lead = 0;
+                join = c.timeline.overFrom();
+                w = ArmMotion.overWeight(t, join, settings);
+            } else if (c.timeline.air() != null) {
+                w = ArmMotion.catchWeight(t, c.pullStart, c.timeline.rise(), settings);
+            } else {
+                w = ArmMotion.weight(t, c.pullStart, c.timeline.rise(), lead, join, settings);
+            }
             ClimbPlan plan = c.timeline.plan();
             back = settings.get(ArmSetting.camBack) * w;
             dip = ArmMotion.dip(t, c.pullStart, lead, join, settings);
