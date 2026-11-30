@@ -25,8 +25,8 @@ final class ClimbRenderModifier extends AvatarRenderStateModifier {
         state.setRenderData(ClimbRender.FRAME, frame);
         float faceYaw = c.timeline.plan().yaw();
         if (frame.blend() >= 0) {
-            // Lead-in of a direct climb: the vanilla pose is the starting point, so keep the head looking
-            // where it was, relative to the squared body.
+            // Blending in (start of a rise, or a direct climb's lead-in): the vanilla pose is the starting
+            // point, so keep the head looking where it was, relative to the squared body.
             state.yRot = Mth.wrapDegrees(state.yRot + state.bodyRot - faceYaw);
         } else {
             state.yRot = 0;

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Not Enough Animations poses at the end of this method; priority 2000 runs this after it. */
+/** Other animation mods may pose at the end of this method; priority 2000 runs this after them, so ours wins. */
 @Mixin(value = PlayerModel.class, priority = 2000)
 public abstract class PlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("RETURN"))

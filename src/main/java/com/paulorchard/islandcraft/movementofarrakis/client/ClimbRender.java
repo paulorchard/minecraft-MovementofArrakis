@@ -19,7 +19,7 @@ public final class ClimbRender {
     static final ContextKey<ClimbTimeline.Frame> FRAME = new ContextKey<>(MovementOfArrakis.id("climb_frame"));
 
     /*
-     * The pose the model had from vanilla alone, kept for a direct climb's lead-in. Filled at the end of
+     * The pose the model had from vanilla alone, kept for blending into a climb. Filled at the end of
      * HumanoidModel.setupAnim, before other mods pose at the end of PlayerModel.setupAnim, so that their
      * poses never leak into the blend.
      */
@@ -60,10 +60,7 @@ public final class ClimbRender {
             for (int a = 0; a < 3; a++) {
                 int channel = Pose.HEAD + i * 3 + a;
                 double radians = Math.toRadians(pose[channel]);
-                if (blending) {
-                    radians = Pose.approach(VANILLA[i * 3 + a], radians,
-                            Math.toRadians(frame.arrival()[channel]), frame.blend());
-                }
+                if (blending) radians = VANILLA[i * 3 + a] + (radians - VANILLA[i * 3 + a]) * frame.blend();
                 rot[a] = (float) radians;
             }
             parts[i].resetPose();

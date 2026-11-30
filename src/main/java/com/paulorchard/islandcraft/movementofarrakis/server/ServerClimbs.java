@@ -5,6 +5,7 @@ import com.paulorchard.islandcraft.movementofarrakis.MovementConfig;
 import com.paulorchard.islandcraft.movementofarrakis.MovementOfArrakis;
 import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMove;
 import com.paulorchard.islandcraft.movementofarrakis.api.ClimbMoveEvent;
+import com.paulorchard.islandcraft.movementofarrakis.core.Box;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbPlan;
 import com.paulorchard.islandcraft.movementofarrakis.core.ClimbTimeline;
 import com.paulorchard.islandcraft.movementofarrakis.core.Clips;
@@ -160,14 +161,8 @@ public final class ServerClimbs {
 
     /** Where the path can take the player, with some slack. Anything outside is not a climb. */
     private static AABB envelope(ClimbTimeline t) {
-        ClimbPlan p = t.plan();
-        AABB box = new AABB(p.startX(), p.startY(), p.startZ(), p.startX(), p.startY(), p.startZ());
-        double pullStart = t.direct() ? 0 : t.rise();
-        for (double s = 0; s <= t.endTime(pullStart); s += 0.02) {
-            ClimbTimeline.Frame f = t.sample(s, s >= pullStart ? pullStart : -1);
-            box = box.minmax(new AABB(f.x(), f.y(), f.z(), f.x(), f.y(), f.z()));
-        }
-        return box.inflate(0.5);
+        Box b = t.bounds();
+        return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()).inflate(0.5);
     }
 
     /** End of each player tick, after vanilla has reset noPhysics and pose. */

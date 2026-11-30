@@ -11,7 +11,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 
 /** The approved clips, read from {@value #RESOURCE} inside the jar. Retune by editing that file. */
-public record Clips(Clip hang, Clip pull) {
+public record Clips(Clip rise, Clip hang, Clip pull, Clip direct) {
     public static final String RESOURCE = "/data/islandcraft_movementofarrakis/movement/clips.json";
 
     private static final String[] PARTS = {"head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
@@ -32,7 +32,8 @@ public record Clips(Clip hang, Clip pull) {
 
     static Clips parse(Reader reader) {
         JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-        return new Clips(clip(root.getAsJsonObject("hang")), clip(root.getAsJsonObject("pull")));
+        return new Clips(clip(root.getAsJsonObject("rise")), clip(root.getAsJsonObject("hang")),
+                clip(root.getAsJsonObject("pull")), clip(root.getAsJsonObject("direct")));
     }
 
     private static Clip clip(JsonObject json) {

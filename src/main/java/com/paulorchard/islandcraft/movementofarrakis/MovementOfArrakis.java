@@ -29,7 +29,8 @@ public final class MovementOfArrakis {
         // Server configs are loaded by now and not yet sent to any client.
         NeoForge.EVENT_BUS.addListener((ServerStartingEvent event) -> MovementConfig.upgrade());
         Clips clips = Clips.get(); // fail at start-up, not at the first grab, if the clip file is broken
-        LOGGER.info("Loaded clips: hang {}s, pull-up {}s", clips.hang().dur(), clips.pull().dur());
+        LOGGER.info("Loaded clips: rise {}s, hang {}s, pull-up {}s, direct {}s",
+                clips.rise().dur(), clips.hang().dur(), clips.pull().dur(), clips.direct().dur());
     }
 
     public static Identifier id(String path) {
